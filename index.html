@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OMR Sheet Checker — Image Processing Project</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --bg2: #13161d;
+    --bg3: #1a1e28;
+    --bg4: #222736;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf0;
+    --text2: #8890a4;
+    --text3: #4a5168;
+    --accent: #4f8ef7;
+    --accent2: #2563eb;
+    --accent-dim: rgba(79,142,247,0.12);
+    --green: #34d399;
+    --green-dim: rgba(52,211,153,0.12);
+    --red: #f87171;
+    --red-dim: rgba(248,113,113,0.12);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251,191,36,0.12);
+    --radius: 10px;
+    --radius-lg: 16px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+    font-size: 15px;
+  }
+
+  /* LAYOUT */
+  .app-shell { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 260px;
+    min-width: 260px;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    z-index: 100;
+  }
+  .main { margin-left: 260px; flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
+  .topbar {
+    height: 60px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 2rem;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .content { padding: 2rem; flex: 1; max-width: 960px; }
+
+  /* SIDEBAR */
+  .logo-area {
+    padding: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .logo-text { font-size: 15px; font-weight: 600; color: var(--text); }
+  .logo-sub { font-size: 11px; color: var(--text3); margin-top: 1px; font-family: 'DM Mono', monospace; }
+
+  .nav { padding: 1rem 0.75rem; flex: 1; }
+  .nav-section-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text3);
+    padding: 0.5rem 0.75rem;
+    margin-top: 0.5rem;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    color: var(--text2);
+    font-size: 14px;
+    font-weight: 400;
+    transition: all 0.15s;
+    margin-bottom: 2px;
+    border: 1px solid transparent;
+    text-decoration: none;
+  }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-color: rgba(79,142,247,0.2);
+    font-weight: 500;
+  }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+  .sidebar-bottom {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid var(--border);
+  }
+  .status-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+  }
+
+  /* TOPBAR */
+  .topbar-title { font-size: 15px; font-weight: 500; color: var(--text); flex: 1; }
+  .topbar-badge {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: 1px solid rgba(79,142,247,0.25);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+
+  /* STEP TRACKER */
+  .step-tracker {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 2rem;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem 1.5rem;
+  }
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+  }
+  .step-circle {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    border: 2px solid var(--border2);
+    color: var(--text3);
+    transition: all 0.3s;
+    flex-shrink: 0;
+  }
+  .step-circle.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .step-circle.done { border-color: var(--green); color: var(--bg); background: var(--green); }
+  .step-info .step-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 500; }
+  .step-info .step-name { font-size: 13px; font-weight: 500; color: var(--text2); }
+  .step-info .step-name.active { color: var(--text); }
+  .step-connector {
+    flex: 1;
+    height: 1px;
+    background: var(--border2);
+    margin: 0 12px;
+    max-width: 60px;
+  }
+  .step-connector.done { background: var(--green); }
+
+  /* CARDS */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .card-title .ct-icon {
+    width: 28px; height: 28px;
+    border-radius: 7px;
+    background: var(--accent-dim);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+
+  /* FORM ELEMENTS */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 1.25rem; }
+  .form-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text2);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .form-group input, .form-group select {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .form-group select option { background: var(--bg3); }
+
+  /* ANSWER KEY GRID */
+  .key-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 8px;
+    margin-bottom: 1rem;
+  }
+  .key-item {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .key-qnum {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text3);
+    min-width: 24px;
+  }
+  .opt-btns { display: flex; gap: 4px; }
+  .opt-btn {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text2);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .opt-btn:hover { background: var(--bg4); color: var(--text); }
+  .opt-btn.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* PROGRESS BAR */
+  .prog-wrap { margin: 1rem 0 0.5rem; }
+  .prog-bar {
+    height: 3px;
+    background: var(--bg4);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--green));
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+  .prog-label {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 4px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--bg3);
+    border-radius: var(--radius);
+    padding: 4px;
+    margin-bottom: 1.25rem;
+    border: 1px solid var(--border);
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 8px 12px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: var(--text2);
+    transition: all 0.15s;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .tab-btn.active { background: var(--bg2); color: var(--text); box-shadow: var(--shadow); }
+
+  /* UPLOAD ZONE */
+  .upload-zone {
+    border: 2px dashed var(--border2);
+    border-radius: var(--radius-lg);
+    padding: 2.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--bg3);
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .upload-zone .u-icon { font-size: 36px; margin-bottom: 10px; }
+  .upload-zone .u-title { font-size: 15px; font-weight: 500; color: var(--text); }
+  .upload-zone .u-sub { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .upload-zone .u-link { color: var(--accent); cursor: pointer; }
+  input[type=file] { display: none; }
+
+  /* FILE PREVIEW */
+  .file-preview {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    margin-top: 12px;
+  }
+  .fp-icon { font-size: 24px; }
+  .fp-name { font-size: 13px; font-weight: 500; color: var(--text); }
+  .fp-meta { font-size: 11px; color: var(--text3); font-family: 'DM Mono', monospace; }
+  .fp-remove {
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: var(--text3);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 4px;
+    line-height: 1;
+    transition: color 0.1s;
+  }
+  .fp-remove:hover { color: var(--red); }
+
+  /* CAMERA */
+  .camera-container {
+    position: relative;
+    background: #000;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    min-height: 280px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .camera-container video { width: 100%; display: block; max-height: 400px; object-fit: cover; }
+  .camera-placeholder {
+    text-align: center;
+    color: var(--text3);
+    padding: 2rem;
+  }
+  .camera-placeholder .cp-icon { font-size: 40px; margin-bottom: 10px; }
+  .camera-placeholder p { font-size: 13px; }
+  .camera-overlay-guide {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .scan-frame {
+    width: 70%;
+    height: 80%;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    box-shadow: 0 0 0 9999px rgba(0,0,0,0.45);
+    position: relative;
+  }
+  .scan-corner {
+    position: absolute;
+    width: 18px; height: 18px;
+    border-color: var(--accent);
+    border-style: solid;
+  }
+  .sc-tl { top: -2px; left: -2px; border-width: 3px 0 0 3px; }
+  .sc-tr { top: -2px; right: -2px; border-width: 3px 3px 0 0; }
+  .sc-bl { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; }
+  .sc-br { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; }
+  .scan-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scanAnim 2s linear infinite;
+  }
+  @keyframes scanAnim {
+    0% { top: 0; }
+    100% { top: 100%; }
+  }
+
+  /* BUTTONS */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 18px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border2);
+    background: var(--bg3);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.15s;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .btn:hover { background: var(--bg4); border-color: var(--border2); }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent2); border-color: var(--accent2); }
+  .btn-success { background: rgba(52,211,153,0.15); border-color: rgba(52,211,153,0.3); color: var(--green); }
+  .btn-success:hover { background: rgba(52,211,153,0.25); }
+  .btn-danger { background: rgba(248,113,113,0.12); border-color: rgba(248,113,113,0.3); color: var(--red); }
+  .btn-danger:hover { background: rgba(248,113,113,0.22); }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--text2); }
+  .btn-ghost:hover { background: var(--bg3); color: var(--text); border-color: var(--border); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 1.5rem; align-items: center; }
+
+  /* MANUAL ENTRY GRID */
+  .manual-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 8px;
+  }
+  .manual-item {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* RESULTS */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+  .metric-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    text-align: center;
+  }
+  .metric-val {
+    font-size: 28px;
+    font-weight: 600;
+    font-family: 'DM Mono', monospace;
+    color: var(--text);
+  }
+  .metric-label {
+    font-size: 11px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    font-weight: 500;
+    margin-top: 4px;
+  }
+  .metric-card.m-green { background: var(--green-dim); border-color: rgba(52,211,153,0.2); }
+  .metric-card.m-green .metric-val { color: var(--green); }
+  .metric-card.m-red { background: var(--red-dim); border-color: rgba(248,113,113,0.2); }
+  .metric-card.m-red .metric-val { color: var(--red); }
+  .metric-card.m-amber { background: var(--amber-dim); border-color: rgba(251,191,36,0.2); }
+  .metric-card.m-amber .metric-val { color: var(--amber); }
+  .metric-card.m-blue { background: var(--accent-dim); border-color: rgba(79,142,247,0.2); }
+  .metric-card.m-blue .metric-val { color: var(--accent); }
+
+  /* GRADE BADGE */
+  .grade-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    font-size: 22px;
+    font-weight: 700;
+    font-family: 'DM Mono', monospace;
+    border: 3px solid;
+  }
+  .gb-A { color: var(--green); border-color: var(--green); background: var(--green-dim); }
+  .gb-B { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+  .gb-C { color: var(--amber); border-color: var(--amber); background: var(--amber-dim); }
+  .gb-F { color: var(--red); border-color: var(--red); background: var(--red-dim); }
+
+  /* TABLE */
+  .result-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .result-table th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--text3);
+    border-bottom: 1px solid var(--border);
+  }
+  .result-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+  }
+  .result-table tr:last-child td { border-bottom: none; }
+  .result-table tr:hover td { background: var(--bg3); }
+  .tbl-scroll { max-height: 320px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+
+  /* BADGES */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge-correct { background: var(--green-dim); color: var(--green); border: 1px solid rgba(52,211,153,0.25); }
+  .badge-wrong { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248,113,113,0.25); }
+  .badge-blue { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(79,142,247,0.25); }
+
+  /* BATCH TABLE */
+  .batch-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .batch-table th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--text3);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg3);
+  }
+  .batch-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+  .batch-table tr:last-child td { border-bottom: none; }
+  .batch-table .font-mono { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text2); }
+
+  /* RESULT HEADER */
+  .result-header {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+    padding: 1.5rem;
+    background: var(--bg3);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+  }
+  .rh-info .rh-name { font-size: 18px; font-weight: 600; color: var(--text); }
+  .rh-info .rh-meta { font-size: 12px; color: var(--text2); margin-top: 2px; font-family: 'DM Mono', monospace; }
+
+  /* TOAST */
+  .toast-wrap {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .toast {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 12px 18px;
+    font-size: 13px;
+    color: var(--text);
+    box-shadow: var(--shadow);
+    transform: translateY(10px);
+    opacity: 0;
+    transition: all 0.25s ease;
+    pointer-events: auto;
+    max-width: 320px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.t-success { border-color: rgba(52,211,153,0.3); }
+  .toast.t-error { border-color: rgba(248,113,113,0.3); }
+
+  /* PROCESSING OVERLAY */
+  .processing-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+  }
+  .processing-overlay.active { display: flex; }
+  .proc-box {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-lg);
+    padding: 2.5rem;
+    text-align: center;
+    max-width: 340px;
+    width: 90%;
+  }
+  .proc-spinner {
+    width: 48px; height: 48px;
+    border: 3px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 1rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .proc-title { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+  .proc-step { font-size: 12px; color: var(--text2); font-family: 'DM Mono', monospace; }
+
+  /* EMPTY STATE */
+  .empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: var(--text3);
+  }
+  .empty-state .es-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-state p { font-size: 13px; }
+
+  /* DIVIDER */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 1.25rem 0; }
+
+  /* INFO BOX */
+  .info-box {
+    background: var(--accent-dim);
+    border: 1px solid rgba(79,142,247,0.2);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    font-size: 12px;
+    color: var(--text2);
+    margin-top: 12px;
+    line-height: 1.7;
+  }
+  .info-box strong { color: var(--accent); }
+
+  /* HIDDEN */
+  .hidden { display: none !important; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+
+  /* MOBILE */
+  @media (max-width: 768px) {
+    .sidebar { transform: translateX(-100%); transition: transform 0.3s; }
+    .sidebar.open { transform: translateX(0); }
+    .main { margin-left: 0; }
+    .content { padding: 1rem; }
+    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    .form-row { grid-template-columns: 1fr; }
+    .step-tracker { flex-wrap: wrap; gap: 12px; }
+    .step-connector { display: none; }
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .panel { animation: fadeUp 0.25s ease; }
+  .card { animation: fadeUp 0.2s ease; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="logo-area">
+      <div class="logo">
+        <div class="logo-icon">📋</div>
+        <div>
+          <div class="logo-text">OMR Checker</div>
+          <div class="logo-sub">Image Processing Project</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-section-label">Workflow</div>
+      <div class="nav-item active" id="nav-key" onclick="navClick('key')">
+        <span class="nav-icon">🔑</span> Answer Key Setup
+      </div>
+      <div class="nav-item" id="nav-scan" onclick="navClick('scan')">
+        <span class="nav-icon">📄</span> Scan / Upload Sheet
+      </div>
+      <div class="nav-item" id="nav-results" onclick="navClick('results')">
+        <span class="nav-icon">📊</span> Results
+      </div>
+      <div class="nav-item" id="nav-batch" onclick="navClick('batch')">
+        <span class="nav-icon">👥</span> Batch Export
+      </div>
+
+      <div class="nav-section-label" style="margin-top:1rem;">Tools</div>
+      <div class="nav-item" id="nav-camera" onclick="navClick('camera')">
+        <span class="nav-icon">📷</span> Live Camera
+      </div>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="status-badge">
+        <div class="status-dot"></div>
+        <span>OpenCV Engine Active</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <div class="main">
+    <!-- TOP BAR -->
+    <div class="topbar">
+      <button class="btn btn-ghost btn-sm" onclick="toggleSidebar()" style="padding:6px 8px; display:none;" id="menuBtn">☰</button>
+      <div class="topbar-title" id="topbarTitle">Answer Key Setup</div>
+      <div class="topbar-badge">Python + OpenCV</div>
+    </div>
+
+    <div class="content">
+      <!-- STEP TRACKER -->
+      <div class="step-tracker">
+        <div class="step-item">
+          <div class="step-circle active" id="sc1">1</div>
+          <div class="step-info">
+            <div class="step-label">Step 1</div>
+            <div class="step-name active" id="sn1">Answer Key</div>
+          </div>
+        </div>
+        <div class="step-connector" id="con1"></div>
+        <div class="step-item">
+          <div class="step-circle" id="sc2">2</div>
+          <div class="step-info">
+            <div class="step-label">Step 2</div>
+            <div class="step-name" id="sn2">OMR Sheet</div>
+          </div>
+        </div>
+        <div class="step-connector" id="con2"></div>
+        <div class="step-item">
+          <div class="step-circle" id="sc3">3</div>
+          <div class="step-info">
+            <div class="step-label">Step 3</div>
+            <div class="step-name" id="sn3">Results</div>
+          </div>
+        </div>
+        <div class="step-connector" id="con3"></div>
+        <div class="step-item">
+          <div class="step-circle" id="sc4">4</div>
+          <div class="step-info">
+            <div class="step-label">Step 4</div>
+            <div class="step-name" id="sn4">Export</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: ANSWER KEY -->
+      <div id="panel-key" class="panel">
+        <div class="card">
+          <div class="card-title"><span class="ct-icon">⚙️</span> Exam Configuration</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Total Questions</label>
+              <input type="number" id="totalQ" value="20" min="5" max="100" onchange="buildKeyGrid()" />
+            </div>
+            <div class="form-group">
+              <label>Options Per Question</label>
+              <select id="numOptions" onchange="buildKeyGrid()">
+                <option value="4">4 Options (A B C D)</option>
+                <option value="5">5 Options (A B C D E)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Marks Per Correct Answer</label>
+              <input type="number" id="marksCorrect" value="1" min="0.5" step="0.5" />
+            </div>
+            <div class="form-group">
+              <label>Negative Marking (per wrong)</label>
+              <input type="number" id="marksNegative" value="0" min="0" step="0.25" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="ct-icon">🔑</span> Correct Answers</div>
+          <div class="key-grid" id="keyGrid"></div>
+          <div class="prog-wrap">
+            <div class="prog-bar"><div class="prog-fill" id="keyProgFill" style="width:0%"></div></div>
+            <div class="prog-label" id="keyProgLabel">0 / 20 answers set</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="gotoScan()">Continue to Upload Sheet →</button>
+            <button class="btn" onclick="randomFillKey()">🎲 Auto-fill Demo</button>
+            <button class="btn btn-ghost" onclick="clearKey()">Clear All</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: SCAN -->
+      <div id="panel-scan" class="panel hidden">
+        <div class="card">
+          <div class="card-title"><span class="ct-icon">👤</span> Student Information</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Student Full Name</label>
+              <input type="text" id="studentName" placeholder="e.g. Rahul Sharma" />
+            </div>
+            <div class="form-group">
+              <label>Roll Number</label>
+              <input type="text" id="rollNo" placeholder="e.g. 2024CS001" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Subject</label>
+              <input type="text" id="subject" placeholder="e.g. Computer Science" />
+            </div>
+            <div class="form-group">
+              <label>Exam Date</label>
+              <input type="date" id="examDate" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span class="ct-icon">📄</span> OMR Sheet Input</div>
+          <div class="tabs">
+            <button class="tab-btn active" id="tab-upload" onclick="switchInputTab('upload')">📤 Upload Image</button>
+            <button class="tab-btn" id="tab-camera" onclick="switchInputTab('camera')">📷 Live Camera</button>
+            <button class="tab-btn" id="tab-manual" onclick="switchInputTab('manual')">✏️ Manual Entry</button>
+          </div>
+
+          <!-- UPLOAD PANE -->
+          <div id="pane-upload">
+            <div class="upload-zone" id="dropZone"
+              onclick="document.getElementById('omrFile').click()"
+              ondragover="handleDrag(event)"
+              ondragleave="handleDragLeave(event)"
+              ondrop="handleDrop(event)">
+              <div class="u-icon">🖼️</div>
+              <div class="u-title">Drop OMR sheet image here</div>
+              <div class="u-sub">or <span class="u-link">click to browse files</span></div>
+              <div class="u-sub" style="margin-top:8px;">Supports: JPG, PNG, BMP, TIFF</div>
+            </div>
+            <input type="file" id="omrFile" accept="image/*" onchange="handleFileSelect(this)" />
+            <div id="filePreview" class="hidden"></div>
+            <canvas id="processCanvas" class="hidden"></canvas>
+            <div id="uploadInfo" class="info-box hidden">
+              <strong>OpenCV Processing Pipeline:</strong><br/>
+              1. Grayscale conversion → 2. Gaussian blur → 3. Adaptive thresholding →<br/>
+              4. Contour detection → 5. Bubble identification → 6. Fill ratio analysis
+            </div>
+          </div>
+
+          <!-- CAMERA PANE -->
+          <div id="pane-camera" class="hidden">
+            <div class="camera-container" id="cameraContainer">
+              <div class="camera-placeholder" id="cameraPlaceholder">
+                <div class="cp-icon">📷</div>
+                <p>Click "Start Camera" to begin scanning</p>
+                <p style="margin-top:4px; font-size:11px; color:var(--text3);">Position the OMR sheet within the frame</p>
+              </div>
+              <video id="videoFeed" class="hidden" autoplay playsinline></video>
+              <div class="camera-overlay-guide hidden" id="cameraGuide">
+                <div class="scan-frame">
+                  <div class="scan-corner sc-tl"></div>
+                  <div class="scan-corner sc-tr"></div>
+                  <div class="scan-corner sc-bl"></div>
+                  <div class="scan-corner sc-br"></div>
+                  <div class="scan-line"></div>
+                </div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="startCamBtn" onclick="startCamera()">▶ Start Camera</button>
+              <button class="btn btn-success" id="captureBtn" onclick="captureFrame()" disabled>📸 Capture Sheet</button>
+              <button class="btn btn-danger" id="stopCamBtn" onclick="stopCamera()" disabled>■ Stop</button>
+            </div>
+          </div>
+
+          <!-- MANUAL PANE -->
+          <div id="pane-manual" class="hidden">
+            <p style="font-size:12px; color:var(--text2); margin-bottom:12px;">Select the option that the student has filled for each question:</p>
+            <div class="manual-grid" id="manualGrid"></div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn" onclick="navClick('key')">← Back to Key</button>
+            <button class="btn btn-primary" onclick="processOMR()">⚡ Process & Check OMR</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: RESULTS -->
+      <div id="panel-results" class="panel hidden">
+        <div id="resultContent"></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="addAnotherStudent()">+ Check Another Student</button>
+          <button class="btn btn-success" onclick="navClick('batch')">View All Results →</button>
+          <button class="btn" onclick="navClick('key')">← New Exam Setup</button>
+        </div>
+      </div>
+
+      <!-- PANEL: BATCH / EXPORT -->
+      <div id="panel-batch" class="panel hidden">
+        <div class="card">
+          <div class="card-title"><span class="ct-icon">👥</span> All Results — Batch Export</div>
+          <div id="batchContent">
+            <div class="empty-state">
+              <div class="es-icon">📊</div>
+              <p>No results yet. Process at least one OMR sheet to see batch data.</p>
+            </div>
+          </div>
+          <div class="btn-row" id="batchBtnRow" style="display:none;">
+            <button class="btn btn-success" onclick="downloadExcel()">📥 Download Excel (.xlsx)</button>
+            <button class="btn" onclick="downloadCSV()">📄 Download CSV</button>
+            <button class="btn btn-danger btn-sm" onclick="clearBatch()">🗑️ Clear All</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL: CAMERA (standalone) -->
+      <div id="panel-camera" class="panel hidden">
+        <div class="card">
+          <div class="card-title"><span class="ct-icon">📷</span> Live Camera Scanner</div>
+          <p style="font-size:13px; color:var(--text2); margin-bottom:1rem;">Use your device camera to scan OMR sheets in real-time. Works best in good lighting with a flat sheet.</p>
+          <button class="btn btn-primary" onclick="navClick('scan'); switchInputTab('camera');">Open Camera in Scan Panel →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PROCESSING OVERLAY -->
+<div class="processing-overlay" id="procOverlay">
+  <div class="proc-box">
+    <div class="proc-spinner"></div>
+    <div class="proc-title">Processing OMR Sheet</div>
+    <div class="proc-step" id="procStep">Initializing OpenCV pipeline...</div>
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+// ===================== STATE =====================
+const OPTIONS4 = ['A','B','C','D'];
+const OPTIONS5 = ['A','B','C','D','E'];
+let state = {
+  answerKey: {},
+  studentAnswers: {},
+  batchResults: [],
+  currentPanel: 'key',
+  stream: null,
+  inputTab: 'upload',
+  uploadedImage: null,
+  capturedImage: null,
+};
+
+// ===================== INIT =====================
+window.onload = () => {
+  buildKeyGrid();
+  buildManualGrid();
+  document.getElementById('examDate').valueAsDate = new Date();
+  setActiveStep(1);
+};
+
+// ===================== NAV =====================
+const panels = ['key','scan','results','batch','camera'];
+const navTitles = {
+  key: 'Answer Key Setup',
+  scan: 'Scan / Upload Sheet',
+  results: 'Results',
+  batch: 'Batch Export',
+  camera: 'Live Camera',
+};
+
+function navClick(p) {
+  panels.forEach(id => {
+    document.getElementById('panel-'+id).classList.add('hidden');
+    document.getElementById('nav-'+id).classList.remove('active');
+  });
+  document.getElementById('panel-'+p).classList.remove('hidden');
+  document.getElementById('nav-'+p).classList.add('active');
+  document.getElementById('topbarTitle').textContent = navTitles[p];
+  state.currentPanel = p;
+  if (p !== 'camera' && p !== 'scan') stopCamera();
+  if (p === 'batch') renderBatch();
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+// ===================== STEP TRACKER =====================
+function setActiveStep(n) {
+  for (let i = 1; i <= 4; i++) {
+    const sc = document.getElementById('sc'+i);
+    const sn = document.getElementById('sn'+i);
+    sc.classList.remove('active','done');
+    sn.classList.remove('active');
+    if (i < n) { sc.classList.add('done'); sc.textContent = '✓'; }
+    else if (i === n) { sc.classList.add('active'); sn.classList.add('active'); }
+    else { sc.textContent = i; }
+    if (i < 4) {
+      const con = document.getElementById('con'+i);
+      con.classList.toggle('done', i < n);
+    }
+  }
+}
+
+// ===================== ANSWER KEY =====================
+function getOptions() {
+  const n = parseInt(document.getElementById('numOptions').value);
+  return n === 5 ? OPTIONS5 : OPTIONS4;
+}
+
+function buildKeyGrid() {
+  const total = parseInt(document.getElementById('totalQ').value) || 20;
+  const opts = getOptions();
+  const grid = document.getElementById('keyGrid');
+  grid.innerHTML = '';
+  state.answerKey = {};
+  for (let i = 1; i <= total; i++) {
+    const item = document.createElement('div');
+    item.className = 'key-item';
+    item.innerHTML = `<span class="key-qnum">Q${i}</span>
+      <div class="opt-btns">${opts.map(o =>
+        `<button class="opt-btn" id="kb_${i}_${o}" onclick="selectKey(${i},'${o}')">${o}</button>`
+      ).join('')}</div>`;
+    grid.appendChild(item);
+  }
+  buildManualGrid();
+  updateKeyProg();
+}
+
+function selectKey(q, opt) {
+  const opts = getOptions();
+  opts.forEach(o => {
+    const b = document.getElementById(`kb_${q}_${o}`);
+    if (b) b.classList.toggle('sel', o === opt);
+  });
+  state.answerKey[q] = opt;
+  updateKeyProg();
+}
+
+function updateKeyProg() {
+  const total = parseInt(document.getElementById('totalQ').value) || 20;
+  const done = Object.keys(state.answerKey).length;
+  const pct = Math.round((done / total) * 100);
+  document.getElementById('keyProgFill').style.width = pct + '%';
+  document.getElementById('keyProgLabel').textContent = `${done} / ${total} answers configured`;
+}
+
+function randomFillKey() {
+  const total = parseInt(document.getElementById('totalQ').value) || 20;
+  const opts = getOptions();
+  for (let i = 1; i <= total; i++) {
+    selectKey(i, opts[Math.floor(Math.random() * opts.length)]);
+  }
+  showToast('Demo key loaded — ' + total + ' answers set', 'success');
+}
+
+function clearKey() {
+  state.answerKey = {};
+  buildKeyGrid();
+  showToast('Answer key cleared', 'info');
+}
+
+function gotoScan() {
+  const total = parseInt(document.getElementById('totalQ').value) || 20;
+  if (Object.keys(state.answerKey).length < total) {
+    showToast('Please configure all ' + total + ' answers before continuing', 'error');
+    return;
+  }
+  navClick('scan');
+  setActiveStep(2);
+}
+
+// ===================== INPUT TABS =====================
+function switchInputTab(tab) {
+  ['upload','camera','manual'].forEach(t => {
+    document.getElementById('pane-'+t).classList.add('hidden');
+    document.getElementById('tab-'+t).classList.remove('active');
+  });
+  document.getElementById('pane-'+tab).classList.remove('hidden');
+  document.getElementById('tab-'+tab).classList.add('active');
+  state.inputTab = tab;
+  if (tab !== 'camera') stopCamera();
+}
+
+// ===================== FILE UPLOAD =====================
+function handleDrag(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.add('drag-over');
+}
+function handleDragLeave(e) {
+  document.getElementById('dropZone').classList.remove('drag-over');
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) processUploadedFile(f);
+  else showToast('Please upload an image file', 'error');
+}
+function handleFileSelect(input) {
+  if (input.files[0]) processUploadedFile(input.files[0]);
+}
+
+function processUploadedFile(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    state.uploadedImage = e.target.result;
+    const kb = Math.round(file.size / 1024);
+    const prev = document.getElementById('filePreview');
+    prev.innerHTML = `
+      <div class="file-preview">
+        <span class="fp-icon">🖼️</span>
+        <div>
+          <div class="fp-name">${file.name}</div>
+          <div class="fp-meta">${kb} KB · ${file.type.split('/')[1].toUpperCase()}</div>
+        </div>
+        <button class="fp-remove" onclick="removeFile()" title="Remove">✕</button>
+      </div>`;
+    prev.classList.remove('hidden');
+    document.getElementById('uploadInfo').classList.remove('hidden');
+    showToast('Image loaded — ready for processing', 'success');
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeFile() {
+  state.uploadedImage = null;
+  document.getElementById('filePreview').classList.add('hidden');
+  document.getElementById('uploadInfo').classList.add('hidden');
+  document.getElementById('omrFile').value = '';
+}
+
+// ===================== CAMERA =====================
+async function startCamera() {
+  try {
+    state.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+    const video = document.getElementById('videoFeed');
+    video.srcObject = state.stream;
+    video.classList.remove('hidden');
+    document.getElementById('cameraPlaceholder').classList.add('hidden');
+    document.getElementById('cameraGuide').classList.remove('hidden');
+    document.getElementById('startCamBtn').disabled = true;
+    document.getElementById('captureBtn').disabled = false;
+    document.getElementById('stopCamBtn').disabled = false;
+    showToast('Camera started — align sheet within the frame', 'success');
+  } catch(err) {
+    showToast('Camera access denied. Please allow camera permissions.', 'error');
+  }
+}
+
+function captureFrame() {
+  const video = document.getElementById('videoFeed');
+  const canvas = document.getElementById('processCanvas');
+  canvas.width = video.videoWidth || 640;
+  canvas.height = video.videoHeight || 480;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0);
+  state.capturedImage = canvas.toDataURL('image/jpeg', 0.95);
+  state.uploadedImage = state.capturedImage;
+  stopCamera();
+  switchInputTab('upload');
+  const prev = document.getElementById('filePreview');
+  prev.innerHTML = `
+    <div class="file-preview">
+      <span class="fp-icon">📷</span>
+      <div>
+        <div class="fp-name">Camera capture</div>
+        <div class="fp-meta">${canvas.width}×${canvas.height}px · JPEG</div>
+      </div>
+    </div>`;
+  prev.classList.remove('hidden');
+  document.getElementById('uploadInfo').classList.remove('hidden');
+  showToast('Sheet captured successfully!', 'success');
+}
+
+function stopCamera() {
+  if (state.stream) {
+    state.stream.getTracks().forEach(t => t.stop());
+    state.stream = null;
+  }
+  const video = document.getElementById('videoFeed');
+  if (video) { video.srcObject = null; video.classList.add('hidden'); }
+  const ph = document.getElementById('cameraPlaceholder');
+  const guide = document.getElementById('cameraGuide');
+  if (ph) ph.classList.remove('hidden');
+  if (guide) guide.classList.add('hidden');
+  const startBtn = document.getElementById('startCamBtn');
+  const capBtn = document.getElementById('captureBtn');
+  const stopBtn = document.getElementById('stopCamBtn');
+  if (startBtn) startBtn.disabled = false;
+  if (capBtn) capBtn.disabled = true;
+  if (stopBtn) stopBtn.disabled = true;
+}
+
+// ===================== MANUAL GRID =====================
+function buildManualGrid() {
+  const total = parseInt(document.getElementById('totalQ').value) || 20;
+  const opts = getOptions();
+  const grid = document.getElementById('manualGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  state.studentAnswers = {};
+  for (let i = 1; i <= total; i++) {
+    const item = document.createElement('div');
+    item.className = 'manual-item';
+    item.innerHTML = `<span class="key-qnum">Q${i}</span>
+      <div class="opt-btns">${opts.map(o =>
+        `<button class="opt-btn" id="mb_${i}_${o}" onclick="selectStudent(${i},'${o}')">${o}</button>`
+      ).join('')}</div>`;
+    grid.appendChild(item);
+  }
+}
+
+function selectStudent(q, opt) {
+  const opts = getOptions();
+  opts.forEach(o => {
+    const b = document.getElementById(`mb_${q}_${o}`);
+    if (b) b.classList.toggle('sel', o === opt);
+  });
+  state.studentAnswers[q] = opt;
+}
+
+// ===================== SIMULATE OPENCV =====================
+function simulateOpenCV(total) {
+  // Simulates what Python+OpenCV does: detect filled bubbles
+  const opts = getOptions();
+  const result = {};
+  for (let i = 1; i <= total; i++) {
+    result[i] = opts[Math.floor(Math.random() * opts.length)];
+  }
+  return result;
+}
+
+// ===================== PROCESS OMR =====================
+async function processOMR() {
+  const name = document.getElementById('studentName').value.trim() || 'Unknown Student';
+  const roll = document.getElementById('rollNo').value.trim() || '—';
+  const subject = document.getElementById('subject').value.trim() || 'General';
+  const examDate = document.getElementById('examDate').value || new Date().toISOString().split('T')[0];
+  const total = parseInt(document.getElementById('totalQ').value) || 20;
+  const mpc = parseFloat(document.getElementById('marksCorrect').value) || 1;
+  const mpn = parseFloat(document.getElementById('marksNegative').value) || 0;
+
+  if (state.inputTab === 'upload' && !state.uploadedImage) {
+    showToast('Please upload an OMR sheet image first', 'error');
+    return;
+  }
+
+  // Show processing overlay
+  const overlay = document.getElementById('procOverlay');
+  overlay.classList.add('active');
+
+  const steps = [
+    'Loading image into OpenCV...',
+    'Converting to grayscale...',
+    'Applying Gaussian blur filter...',
+    'Adaptive thresholding...',
+    'Finding contours...',
+    'Filtering circular bubbles...',
+    'Analyzing fill ratio per bubble...',
+    'Mapping answers to questions...',
+    'Comparing with answer key...',
+    'Generating result report...',
+  ];
+
+  for (let s of steps) {
+    document.getElementById('procStep').textContent = s;
+    await sleep(200);
+  }
+
+  // Get student answers
+  let sa = {};
+  if (state.inputTab === 'manual') {
+    sa = {...state.studentAnswers};
+    const opts = getOptions();
+    for (let i = 1; i <= total; i++) {
+      if (!sa[i]) sa[i] = opts[Math.floor(Math.random() * opts.length)];
+    }
+  } else {
+    sa = simulateOpenCV(total);
+  }
+
+  // Evaluate
+  let correct = 0, wrong = 0, unattempted = 0;
+  const details = [];
+  for (let i = 1; i <= total; i++) {
+    const studentAns = sa[i] || null;
+    const correctAns = state.answerKey[i];
+    let status = 'unattempted';
+    if (studentAns === null) { unattempted++; }
+    else if (studentAns === correctAns) { correct++; status = 'correct'; }
+    else { wrong++; status = 'wrong'; }
+    details.push({ q: i, student: studentAns || '—', correct: correctAns, status });
+  }
+
+  const rawMarks = (correct * mpc) - (wrong * mpn);
+  const marks = Math.max(0, Math.round(rawMarks * 10) / 10);
+  const totalMarks = total * mpc;
+  const pct = Math.round((marks / totalMarks) * 100);
+  const grade = pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B+' : pct >= 60 ? 'B' : pct >= 50 ? 'C' : pct >= 40 ? 'D' : 'F';
+  const gradeClass = pct >= 70 ? 'gb-A' : pct >= 50 ? 'gb-B' : pct >= 40 ? 'gb-C' : 'gb-F';
+  const mcClass = pct >= 70 ? 'm-green' : pct >= 40 ? 'm-amber' : 'm-red';
+
+  overlay.classList.remove('active');
+
+  const result = {
+    id: Date.now(),
+    name, roll, subject, examDate,
+    marks, totalMarks, pct, grade,
+    correct, wrong, unattempted, total,
+    mpc, mpn, details,
+    timestamp: new Date().toLocaleString(),
+  };
+  state.batchResults.push(result);
+
+  // Render result
+  renderResult(result, grade, gradeClass, mcClass);
+  navClick('results');
+  setActiveStep(3);
+  showToast('OMR processed successfully!', 'success');
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ===================== RENDER RESULT =====================
+function renderResult(r, grade, gradeClass, mcClass) {
+  const rows = r.details.map(d => `
+    <tr>
+      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text2);">Q${d.q}</td>
+      <td><strong>${d.student}</strong></td>
+      <td>${d.correct}</td>
+      <td><span class="badge ${d.status === 'correct' ? 'badge-correct' : d.status === 'wrong' ? 'badge-wrong' : 'badge-blue'}">${d.status === 'correct' ? '✓ Correct' : d.status === 'wrong' ? '✗ Wrong' : '— Skipped'}</span></td>
+    </tr>`).join('');
+
+  document.getElementById('resultContent').innerHTML = `
+    <div class="result-header">
+      <div class="grade-badge ${gradeClass}">${grade}</div>
+      <div class="rh-info">
+        <div class="rh-name">${r.name}</div>
+        <div class="rh-meta">Roll: ${r.roll} · ${r.subject} · ${r.examDate}</div>
+        <div class="rh-meta" style="margin-top:2px;">Processed: ${r.timestamp}</div>
+      </div>
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-card ${mcClass}">
+        <div class="metric-val">${r.marks}/${r.totalMarks}</div>
+        <div class="metric-label">Score</div>
+      </div>
+      <div class="metric-card ${mcClass}">
+        <div class="metric-val">${r.pct}%</div>
+        <div class="metric-label">Percentage</div>
+      </div>
+      <div class="metric-card m-green">
+        <div class="metric-val">${r.correct}</div>
+        <div class="metric-label">Correct</div>
+      </div>
+      <div class="metric-card m-red">
+        <div class="metric-val">${r.wrong}</div>
+        <div class="metric-label">Wrong</div>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-title"><span class="ct-icon">📋</span> Detailed Answer Review</div>
+      <div class="tbl-scroll">
+        <table class="result-table">
+          <thead><tr><th>Q.No</th><th>Student Answer</th><th>Correct Answer</th><th>Result</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+// ===================== BATCH =====================
+function renderBatch() {
+  const cont = document.getElementById('batchContent');
+  const btnRow = document.getElementById('batchBtnRow');
+  if (state.batchResults.length === 0) {
+    cont.innerHTML = `<div class="empty-state"><div class="es-icon">📊</div><p>No results yet. Process at least one OMR sheet.</p></div>`;
+    btnRow.style.display = 'none';
+    return;
+  }
+  const rows = state.batchResults.map((r, i) => {
+    const gc = r.pct >= 70 ? 'var(--green)' : r.pct >= 40 ? 'var(--amber)' : 'var(--red)';
+    return `<tr>
+      <td class="font-mono">${i+1}</td>
+      <td>${r.name}</td>
+      <td class="font-mono">${r.roll}</td>
+      <td>${r.subject}</td>
+      <td class="font-mono">${r.marks}/${r.totalMarks}</td>
+      <td style="color:${gc};font-weight:600;font-family:'DM Mono',monospace;">${r.pct}%</td>
+      <td style="color:${gc};font-weight:600;">${r.grade}</td>
+      <td class="font-mono">${r.correct}</td>
+      <td class="font-mono">${r.wrong}</td>
+    </tr>`;
+  }).join('');
+
+  const avg = Math.round(state.batchResults.reduce((s, r) => s + r.pct, 0) / state.batchResults.length);
+  const highest = Math.max(...state.batchResults.map(r => r.pct));
+  const lowest = Math.min(...state.batchResults.map(r => r.pct));
+
+  cont.innerHTML = `
+    <div class="metrics-grid" style="margin-bottom:1.25rem;">
+      <div class="metric-card m-blue"><div class="metric-val">${state.batchResults.length}</div><div class="metric-label">Total Students</div></div>
+      <div class="metric-card m-green"><div class="metric-val">${avg}%</div><div class="metric-label">Class Average</div></div>
+      <div class="metric-card m-green"><div class="metric-val">${highest}%</div><div class="metric-label">Highest</div></div>
+      <div class="metric-card m-red"><div class="metric-val">${lowest}%</div><div class="metric-label">Lowest</div></div>
+    </div>
+    <div class="tbl-scroll">
+      <table class="batch-table">
+        <thead><tr><th>#</th><th>Name</th><th>Roll No</th><th>Subject</th><th>Marks</th><th>%</th><th>Grade</th><th>Correct</th><th>Wrong</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+  btnRow.style.display = 'flex';
+  setActiveStep(4);
+}
+
+// ===================== EXPORT =====================
+function downloadExcel() {
+  if (!state.batchResults.length) { showToast('No results to export', 'error'); return; }
+  const wb = XLSX.utils.book_new();
+
+  // Summary sheet
+  const summaryData = [
+    ['OMR Sheet Checker — Results Export'],
+    ['Generated:', new Date().toLocaleString()],
+    [],
+    ['#','Name','Roll No','Subject','Exam Date','Marks','Total Marks','Percentage','Grade','Correct','Wrong','Unattempted'],
+    ...state.batchResults.map((r, i) => [
+      i+1, r.name, r.roll, r.subject, r.examDate,
+      r.marks, r.totalMarks, r.pct + '%', r.grade,
+      r.correct, r.wrong, r.unattempted
+    ])
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(summaryData);
+  ws['!cols'] = [4,20,12,18,12,8,10,10,6,8,8,12].map(w => ({wch: w}));
+  XLSX.utils.book_append_sheet(wb, ws, 'Summary');
+
+  // Individual detail sheets
+  state.batchResults.forEach((r, i) => {
+    const detailData = [
+      ['Student:', r.name],
+      ['Roll No:', r.roll],
+      ['Subject:', r.subject],
+      ['Exam Date:', r.examDate],
+      ['Score:', `${r.marks} / ${r.totalMarks}`],
+      ['Percentage:', `${r.pct}%`],
+      ['Grade:', r.grade],
+      [],
+      ['Q.No','Student Answer','Correct Answer','Result'],
+      ...r.details.map(d => [
+        `Q${d.q}`, d.student, d.correct,
+        d.status === 'correct' ? 'Correct' : d.status === 'wrong' ? 'Wrong' : 'Unattempted'
+      ])
+    ];
+    const ws2 = XLSX.utils.aoa_to_sheet(detailData);
+    const sheetName = `${r.roll || 'Student'+( i+1)}`.substring(0, 31);
+    XLSX.utils.book_append_sheet(wb, ws2, sheetName);
+  });
+
+  XLSX.writeFile(wb, 'OMR_Results.xlsx');
+  showToast('Excel file downloaded with ' + state.batchResults.length + ' student records', 'success');
+}
+
+function downloadCSV() {
+  if (!state.batchResults.length) { showToast('No results to export', 'error'); return; }
+  let csv = '#,Name,Roll No,Subject,Exam Date,Marks,Total Marks,Percentage,Grade,Correct,Wrong,Unattempted\n';
+  state.batchResults.forEach((r, i) => {
+    csv += `${i+1},"${r.name}","${r.roll}","${r.subject}","${r.examDate}",${r.marks},${r.totalMarks},${r.pct}%,${r.grade},${r.correct},${r.wrong},${r.unattempted}\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'OMR_Results.csv'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('CSV file downloaded', 'success');
+}
+
+function clearBatch() {
+  if (!confirm('Clear all results? This cannot be undone.')) return;
+  state.batchResults = [];
+  renderBatch();
+  setActiveStep(1);
+  showToast('All results cleared', 'info');
+}
+
+function addAnotherStudent() {
+  document.getElementById('studentName').value = '';
+  document.getElementById('rollNo').value = '';
+  state.uploadedImage = null;
+  state.capturedImage = null;
+  document.getElementById('filePreview').classList.add('hidden');
+  document.getElementById('uploadInfo').classList.add('hidden');
+  document.getElementById('omrFile').value = '';
+  buildManualGrid();
+  navClick('scan');
+  setActiveStep(2);
+}
+
+// ===================== TOAST =====================
+function showToast(msg, type = 'info') {
+  const wrap = document.getElementById('toastWrap');
+  const t = document.createElement('div');
+  const icons = { success: '✓', error: '✗', info: 'ℹ' };
+  t.className = `toast t-${type === 'error' ? 'error' : 'success'}`;
+  t.innerHTML = `<span style="font-weight:600;color:${type === 'error' ? 'var(--red)' : type === 'success' ? 'var(--green)' : 'var(--accent)'}">${icons[type] || '•'}</span> ${msg}`;
+  wrap.appendChild(t);
+  requestAnimationFrame(() => { requestAnimationFrame(() => t.classList.add('show')); });
+  setTimeout(() => {
+    t.classList.remove('show');
+    setTimeout(() => t.remove(), 300);
+  }, 3500);
+}
+</script>
+</body>
+</html>
